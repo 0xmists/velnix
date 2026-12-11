@@ -15,7 +15,7 @@ Velnix MVP is a **static-first SPA with a thin serverless API layer**:
                 │ HTTPS (same-origin /api/*)
 ┌───────────────▼────────────────────────────────────────────────────┐
 │  Backend: Cloudflare Pages Functions (Workers runtime)             │
-│  Free: 100k req/day, 10ms CPU/req, 50 subrequests/req, 5 cron/day  │
+│  Free: 100k req/day, 10ms CPU/req, 50 subrequests/req, 5 cron triggers/account │
 │  Endpoints: /api/trends, /api/research, /api/score, /api/outline   │
 │  Storage: Cloudflare D1 (SQLite, 5M reads/day, 100k writes/day,    │
 │           500MB/db, 10 DBs) for report cache + trend snapshots;   │
@@ -51,7 +51,7 @@ Velnix MVP is a **static-first SPA with a thin serverless API layer**:
 |---|---|---|
 | `web/` SPA | Dashboard UI: Trends, Research, Opportunities, Report view, Profile, Settings | React 18 + Vite + React Router, plain CSS (no UI lib to keep bundle small), fetch wrapper |
 | `api/` Pages Functions | `/api/trends`, `/api/research`, `/api/score`, `/api/outline`, `/api/health` | TypeScript on Workers runtime |
-| Trend collector | Normalizes keyless sources into a unified `TrendSignal` schema; caches snapshots in D1 (hourly cron) | Worker cron (5/day free) + on-demand |
+| Trend collector | Normalizes keyless sources into a unified `TrendSignal` schema; caches snapshots in D1 (hourly cron) | Worker cron (1 hourly trigger of the 5/account free) + on-demand |
 | Research engine | Given a topic: gathers evidence (source fetches), calls AI with structured-output prompt, validates JSON, attaches source links per claim | Worker + AI fallback chain |
 | Scoring engine | Deterministic formula over trend signals + profile fit; pure function, unit-tested | TS module shared web/api |
 | Evidence store | Every report claim → `{claim, sourceUrl, sourceTitle, fetchedAt, snippet}`; reports cached in D1 | D1 |
@@ -97,30 +97,47 @@ All JSON. Same-origin under the Pages deployment. No auth (MVP); per-IP daily qu
 
 ## 5. Opportunity scoring methodology (deterministic, transparent)
 
+> **What a score means:** a score is a **research-opportunity signal** — "this topic looks worth researching/creating about right now, and here is why." It does **NOT** predict guaranteed reach, impressions, virality, or actual audience demand. No such prediction is claimed anywhere in the product.
+
 ```
 score (0-100) = 100 * clamp(
-    0.35 * velocity      // normalized 0-1: rise in mentions across sources over 24h vs 7d baseline
-  + 0.25 * audienceFit   // 0-1: cosine-ish keyword overlap between topic and profile.niche/interests (computed with simple token overlap, no embeddings)
-  + 0.20 * sourceDiversity // 0-1: number of distinct independent sources reporting it (cap 5)
-  + 0.20 * (1 - saturation) // 0-1: inverse of how many similar topics already exist (dedup by title similarity)
-  - 0.15 * effortPenalty   // 0-1: estimated research effort (long-tail topics = higher effort); clamped so score >= 0
+    0.35 * velocity         // 0-1: normalized rise in mentions, measured as
+                            //   (mentions in last 24h across sources) / (avg mentions/day over prior 7d),
+                            //   log-scaled and clamped to [0,1]; computed from cached TrendSignal snapshots in D1
+  + 0.25 * audienceFit      // 0-1: token-overlap similarity between topic keywords and
+                            //   profile.niche + profile.interests (simple Jaccard over stemmed tokens, no embeddings)
+  + 0.20 * sourceDiversity  // 0-1: distinct independent sources reporting the topic, count/5 capped at 1
+                            //   (sources counted only if from different operators: HN, GDELT, RSS-outlet, GitHub, CoinGecko…)
+  + 0.20 * (1 - saturation) // 0-1: inverse saturation = 1 - (similar topics in current trend list / list size),
+                            //   similarity = title token Jaccard > 0.6 counts as duplicate
+  - 0.15 * effortPenalty    // 0-1: estimated research effort proxy (long-tail/specific topics score higher effort);
+                            //   final score clamped to [0,100]
 )
 ```
 
-All raw inputs and weights are returned in `score.breakdown` and rendered in the UI — the user sees exactly why a topic scored what it did. Weights are constants in `api/src/scoring.ts`, unit-tested; profile can adjust `audienceFit` weight ±0.05 via niche match.
+All raw inputs and weights are returned in `score.breakdown` and rendered in the UI — the user sees exactly why a topic scored what it did. Weights are constants in `shared/scoring.ts`, unit-tested; profile can adjust `audienceFit` weight ±0.05 via niche match. Velocity and source diversity are computed **only from observed, cached source data** — they are measurements, not predictions.
 
 ## 6. AI provider fallback strategy (server-side keys only)
 
 Order chosen by (quality × remaining quota × latency):
 
 1. **Groq** — `openai/gpt-oss-120b` (30 RPM, 1,000 RPD, 8k TPM, 200k TPD free; no card). Best quality/speed for reports. Fallback model `llama-3.1-8b-instant` (14,400 RPD) if 120b is throttled.
-2. **Google AI Studio (Gemini Developer API)** — free tier, Gemini Flash models; **bonus: free Google Search grounding up to 500 RPD** — used as an *evidence source* too, not just generation. Requires Google account; free-tier data may be used for training (acceptable for public topics).
+2. **Google AI Studio (Gemini Developer API)** — generation on free-tier models (`gemini-2.5-flash` or `gemini-2.5-flash-lite` / `gemini-3.x-flash-lite`; check project quota page in AI Studio for exact RPM/RPD). **Evidence mode: Google Search grounding on `gemini-2.5-flash` / `gemini-2.5-flash-lite` — 500 RPD free (shared Flash/Flash-Lite allowance, free tier; NOT on Gemini 3.x Flash rows).** Grounding is used as an *evidence source*: the response's `groundingMetadata.groundingChunks[]` (each `{web: {uri, title}}`) and `groundingSupports[]` (segment→chunk indices) are converted into our `Evidence` objects — `uri` → `sourceUrl`, `title` → `sourceTitle`, `source: "google-search-grounding"`, plus the cited text segment as `snippet` — and merged into the evidence pool the report generator must cite. Displaying Google's search-suggestions `renderedContent` is a ToS requirement when grounding is shown; we only extract citation metadata, which is permitted.
 3. **OpenRouter `:free` models** — 20 RPM, 50 RPD (1,000 RPD only after $10 purchase — NOT assumed); `openrouter/free` router as generic fallback.
 4. **Cloudflare Workers AI** — runs on the same Worker (no subrequest needed); 10,000 neurons/day free (~a few dozen medium generations on small models like llama-3.1-8b-instruct); great as in-edge last resort.
 5. **NVIDIA NIM (build.nvidia.com)** — free, ~40 RPM, 1M context on some models; no published token quota; 429 when exceeded.
 6. **Curated demo dataset** — bundled JSON template reports; guarantees the demo always works offline.
 
 Each provider call: 8s timeout, one retry on 5xx, move to next on 429/401/timeout/invalid JSON. `providerUsed` is recorded in every report. Keys live in Worker secrets (`wrangler secret put`), never in the client bundle. Missing key = provider skipped silently.
+
+### AI consumption guardrails (rate limiting is best-effort, not guaranteed)
+
+Because KV on Workers Free allows only **1,000 writes/day** and **1 write/second to the same key**, and daily limits are enforced *late* (Cloudflare measurements show refusal happening minutes after the cap is crossed), our rate limiting is **best-effort, defense-in-depth — NOT a hard guarantee**:
+
+- **Per-IP daily cap: 30 research requests/day** tracked in KV (`rl:<ip>:<yyyymmdd>`). To respect the 1-write/sec/key limit, counters are **batched**: each request reads the counter, increments in memory, and a single KV write per IP per minute flushes at most one update per key (a small allowlist of recent IPs is kept in Worker memory within the same isolate; cross-isolate drift is accepted — it only makes the limiter *more* permissive by a small margin, never less).
+- **Hard backstop that does not depend on KV:** a Worker-level **token bucket in global memory** (e.g. 2 research calls/min sustained, burst 5, refilled per isolate) plus a **daily ceiling enforced in D1** (a single INSERT per research request into an `api_usage` table; a cron/cheap COUNT query can gate). D1 has 100k writes/day — far above our expected usage, and D1 writes are not subject to the KV 1-writes/sec/key cap.
+- **Provider spend cap:** before each AI call, the Worker checks a KV/D1 flag `ai_budget_exhausted`; when any provider returns 429 on a *daily* limit (detected via `retry-after`/reset header or repeated 429s), the flag is set and remaining chain calls short-circuit to the **curated demo dataset** for the rest of the UTC day. This prevents one provider's per-minute 429 from cascading into uncontrolled consumption of another provider's daily quota.
+- Because limits are best-effort, the **real control on AI spend is structural**: research is synchronous, user-triggered, capped at 30/IP/day + global token bucket, reports are cached by topic hash in D1 (repeat requests never hit an AI provider), and every report records `providerUsed` so spend per provider is auditable from the `reports` table.
 
 ## 7. Data-source strategy (all keyless or free-tier, verified live 2026-12-11)
 
@@ -130,7 +147,7 @@ Each provider call: 8s timeout, one retry on 5xx, move to next on 429/401/timeou
 | HN Firebase API | `hacker-news.firebaseio.com/v0/*.json` | no | fair use | ✅ | top/new stories by id |
 | HN RSS | `news.ycombinator.com/rss` | no | — | ✅ | fallback feed |
 | GDELT DOC 2.0 | `api.gdeltproject.org/api/v2/doc/doc` | no | **1 req / 5s** (tonechart mode less throttled), ≤250 recs/query, 3-month window | ✅ (artlist rate-limited; tonechart OK) | global news trends + evidence |
-| CoinGecko Demo | `api.coingecko.com/api/v3/*` | no | **100 calls/min, 10,000 calls/mo** | ✅ | crypto trends, trending coins |
+| CoinGecko | keyless Public API `api.coingecko.com/api/v3/*` | no (optional Demo key `COINGECKO_API_KEY`: 100/min, 10k/mo) | keyless fair use (verified 200 2026-12-11); Demo 10k/mo cap | ✅ | crypto trends, trending coins |
 | RSS (BBC tech, Cointelegraph, CoinDesk arc, Decrypt) | public feeds | no | — | ✅ 200 | news headlines crypto/tech |
 | Dev.to API | `dev.to/api/articles` | no | ~10 req/s fair use | ✅ | dev content trends |
 | GitHub Search API | `api.github.com/search/*` | no | **60 req/h core unauth** (search 10/min) | ✅ | repo/topic trends |
@@ -151,15 +168,19 @@ Profile `{niche, interests[], tone, platforms[], avoid[]}` lives in **localStora
 ## 9. Security & abuse notes (MVP-appropriate)
 
 - API keys only in Worker secrets. Frontend bundle contains zero secrets.
-- Per-IP rate limit: 30 research requests/day (KV counter), 429 beyond.
+- Rate limiting: **best-effort** per-IP 30 research req/day (KV counter, batched writes — KV Free allows only 1,000 writes/day and 1 write/sec/key, and daily caps are enforced late) + in-memory token bucket + D1 usage table as the hard backstop + AI budget kill-switch (see §6). 429 beyond limits. This bounds AI provider consumption structurally: user-triggered only, cached by topic hash, provider daily-429 → demo fallback.
 - Input validation (zod) on all endpoints; max topic length 200 chars.
 - No user-generated content hosting; reports are keyed by topic hash, read-only publicly.
 - CORS: same-origin only by default.
 
-## 10. Deployment topology
+## 10. Core MVP workflow (highest priority — do not trade away)
+
+**Discover → Research → Evidence → Score → Angles.** This exact loop is the demo spine: trends discovery feeds topic research, research output is evidence-bound, every topic is scored, and angles/outline close the loop. All other features are subordinate to this loop working end-to-end on $0 infrastructure.
+
+## 11. Deployment topology
 
 - **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → `web/dist`), Functions in `api/` (Pages Functions dir `functions/`).
 - One **D1** database `velnix-db`; one **KV** namespace `velnix-cache`.
-- **Cron trigger** hourly: refresh trend snapshots (5 cron/day free allows e.g. 4 refreshes + 1 cleanup).
+- **Cron triggers: 5 per account on Workers Free** (a *count of scheduled triggers*, NOT executions/day). We register ONE trigger with an hourly schedule (`0 * * * *`) — that single trigger fires ~24 times/day and stays within the 5-trigger allowance. (Corrected in Phase 1 revision — see DECISIONS.md D-016.)
 - Domain: default `velnix.pages.dev` (custom domain optional).
 - Preview deployments map to our branch → preview → approve → merge workflow.

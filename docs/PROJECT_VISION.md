@@ -28,7 +28,7 @@ Competitor intelligence is a **secondary** feature: see what similar creators/re
 ### In scope (MVP for Zura Hack, deadline 2026-12-20)
 
 - Creator dashboard (React + Vite, deployed as a static site)
-- Trending topic discovery from **keyless public sources**: Hacker News (Algolia HN Search API + Firebase API + RSS), GDELT DOC 2.0 (global news, ~15 min freshness), CoinGecko (keyless demo plan, 10k calls/mo) for crypto niches, Wikipedia/Wikimedia APIs, RSS feeds (BBC, Cointelegraph, CoinDesk, Dev.to), GitHub Search API (unauthenticated, 60 req/h core), arXiv, OpenAlex, StackExchange API
+- Trending topic discovery from **keyless public sources**: Hacker News (Algolia HN Search API + Firebase API + RSS), GDELT DOC 2.0 (global news, ~15 min freshness), CoinGecko (keyless Public API; optional free Demo key for stable 100/min + 10k calls/mo) for crypto niches, Wikipedia/Wikimedia APIs, RSS feeds (BBC, Cointelegraph, CoinDesk, Dev.to), GitHub Search API (unauthenticated, 60 req/h core), arXiv, OpenAlex, StackExchange API
 - On-demand topic research → AI research report via a **fallback chain of free providers** (Groq → Google AI Studio → OpenRouter :free → Cloudflare Workers AI → NVIDIA NIM), with **structured JSON output** and per-claim source links
 - Opportunity scoring: transparent weighted formula — `score = w1·trendVelocity + w2·audienceFit + w3·sourceDiversity + w4·effortInverse − w5·saturation`, all inputs visible in the UI
 - Angles + outline generation per opportunity
