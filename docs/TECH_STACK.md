@@ -1,35 +1,72 @@
 # TECH_STACK — Velnix
 
-> Status: DRAFT (Phase Zero). Binding constraints from the hackathon brief; final selections during Phase 1 (Master Architecture Plan).
+> Status: FINALIZED in Phase 1 (2026-12-11). All selections are $0-budget, verified against provider docs on 2026-12-11 (sources in DECISIONS.md). Changes require owner approval (Rule 6).
 
-## Hard constraints (fixed)
+## Locked decisions
 
-| Constraint | Decision |
-|---|---|
-| Budget | **$0** — free tiers only |
-| Frontend | **React + Vite** |
-| Backend hosting | **Free** (candidates: Vercel Edge Functions, Cloudflare Workers, Supabase, Render free tier) |
-| AI models | **Free providers with fallback chain** (candidates: Groq free tier, HuggingFace Inference API, OpenRouter free models) |
-| Data sources | **Public only** (X public endpoints, Google Trends, Hacker News API, Reddit public JSON, YouTube public data) |
-| Dev environment | **Android + Termux** with Hermes coding agent |
-| Repo | **Public GitHub** — https://github.com/0xmists/velnix |
-| Deadline | **2026-12-20** (Zura Hack) |
+| Layer | Choice | Why (one line) |
+|---|---|---|
+| Frontend | **React 18 + Vite + React Router, plain CSS** | Required by brief; no UI-lib to keep bundle tiny on Termux builds |
+| Frontend hosting | **Cloudflare Pages** | Static requests unlimited + 500 builds/mo free; integrates with Functions/D1/KV |
+| Backend | **Cloudflare Pages Functions (Workers runtime, TypeScript)** | 100k req/day free, same-origin API, no server to manage |
+| Database | **Cloudflare D1 (SQLite)** | 5M reads/day + 100k writes/day + 500MB free, no inactivity pause (unlike Supabase/Neon free) |
+| Cache/rate-limit | **Cloudflare KV** | 100k reads/day, 1k writes/day free |
+| Cron | **Workers Cron Triggers** | 5/day free — enough for trend refresh + cleanup |
+| AI inference | **Fallback chain: Groq → Google AI Studio → OpenRouter :free → Workers AI → NVIDIA NIM → curated demo** | All free; chain absorbs per-provider 429s and model removals |
+| Validation | **Zod** | Shared schemas web↔api; validates AI JSON output |
+| Tests | **Vitest** (unit: scoring, validators, source adapters) + `node --test` for API handlers | Free, runs on Termux/node 26 |
+| CI | **GitHub Actions** (public repo = free): lint + typecheck + vitest + build on PRs | Free for public repos |
+| Language | **TypeScript** everywhere (web + functions) | One schema language; Workers runtime is native TS |
+| Package manager | **npm** (lockfile committed) | Node 26.13 / npm 12.2 present on Termux |
+| Dev environment | **Android + Termux** (`~/velnix`), Hermes agent | Per brief; Vite dev server works on Termux |
 
-## Planned stack (to confirm in Phase 1)
+## External services register (free tier, limits, config, failure, backup)
 
-- **Frontend**: React 18+, Vite, React Router, Chart.js or lightweight charts, plain CSS or Tailwind (decide in Phase 1 based on bundle/time budget).
-- **Frontend hosting**: Vercel (branch previews match our branch → preview → approve → merge workflow) or GitHub Pages / Cloudflare Pages.
-- **Backend**: Serverless functions on the same host as frontend (Vercel/Cloudflare) OR a small REST service on a free tier; decision in Phase 1 with trade-offs logged in DECISIONS.md.
-- **Database**: Free hosted — Supabase (Postgres) or Cloudflare D1 or Turso (SQLite). Decision in Phase 1.
-- **AI**: Fallback chain, e.g. `Groq (free) → HuggingFace Inference (free) → OpenRouter free models`. Structured JSON output enforced via schema validation. Decision in Phase 1.
-- **Auth (if needed for MVP)**: Simple profile-by-name or lightweight magic-link via Supabase auth (free) — decision in Phase 1; MVP may skip auth entirely and use local profiles.
-- **CI**: GitHub Actions (free for public repos) — lint + build check on PRs.
-- **Tests**: Vitest + React Testing Library (frontend), node test runner or vitest (backend). Free.
+| Service | Free tier (verified 2026-12-11) | Config required | Failure scenario | Backup |
+|---|---|---|---|---|
+| **Groq** `api.groq.com` | `openai/gpt-oss-120b` & `gpt-oss-20b`: 30 RPM, 1,000 RPD, 8k TPM, 200k TPD; `llama-3.1-8b-instant`: 14,400 RPD, 6k TPM; org-level limits; no card | API key in Worker secret `GROQ_API_KEY` | 429 on RPM/RPD/TPM; model removed (happened to others in 2026) | next in chain; switch model via env `GROQ_MODEL` |
+| **Google AI Studio** `generativelanguage.googleapis.com` | Free tier per project/model (RPM/RPD/TPM shown in console; e.g. ~15-30 RPM class); **Google Search grounding 500 RPD free** on Flash models | `GEMINI_API_KEY` secret (Google account, no card) | 429 per-project; region restrictions; data used for training on free tier | next in chain |
+| **OpenRouter** `openrouter.ai/api/v1` | `:free` models: 20 RPM, **50 RPD** without purchase (1,000 RPD only after $10 — not assumed); `openrouter/free` router | `OPENROUTER_API_KEY` secret (no card) | 50 RPD exhausted fast; upstream provider 429; free list changes (models dropped in Nov 2026) | next in chain; re-query `GET /models` for current `:free` list at runtime |
+| **Cloudflare Workers AI** `@cf/*` | **10,000 neurons/day** free (e.g. llama-3.1-8b-instruct ≈ 25.6k neurons/M input → only a few big generations/day; small models more); included in Workers Free | none (same account) | neuron budget exhausted → hard stop till 00:00 UTC | next in chain (NIM) or demo data |
+| **NVIDIA NIM** `integrate.api.nvidia.com` | Free, ~40 RPM, no published token quota; 1M ctx on some models; account + key | `NVIDIA_API_KEY` secret | 429 at ~40 RPM; unpublished limits change | demo data |
+| **HN Algolia** `hn.algolia.com/api/v1` | No key, fair use | none | occasional 429/5xx | HN Firebase API + RSS |
+| **HN Firebase** `hacker-news.firebaseio.com` | No key, fair use | none | 5xx | Algolia + RSS |
+| **GDELT DOC 2.0** `api.gdeltproject.org` | No key; **1 req/5s on artlist** (throttles), tonechart OK; ≤250 recs; 3-month rolling window | none | 429 "limit requests to one every 5 seconds" (observed live) | cache in D1; HN/RSS; demo data |
+| **CoinGecko Demo** `api.coingecko.com/api/v3` | **No key needed; 100 calls/min, 10,000 calls/mo** | none (optional key raises limits) | monthly cap 10k exhausted; 429 | cache; RSS crypto news |
+| **RSS feeds** (BBC tech, Cointelegraph `cointelegraph.com/rss`, CoinDesk `coindesk.com/arc/outboundfeeds/rss/?outputType=xml`, Decrypt `/feed`, HN rss) | Unlimited-ish | none | feed dies (some outlets killed feeds 2020-2026 — verified which still 200) | other feeds; GDELT |
+| **GitHub Search API** (unauth) | core 60 req/h per IP; search 10 req/min per IP | none (token optional, raises to 5k/h) | rate limit 60/h shared per IP → 403 | cached snapshots; demo data |
+| **Wikimedia** Action API + pageviews REST | High per-IP limits with descriptive UA; new global limits 2026 still generous for low volume | descriptive User-Agent required | 429 without UA; occasional 5xx | DDG instant answers; demo |
+| **arXiv / OpenAlex / Crossref / StackExchange / Dev.to** | keyless; arXiv ~1 req/3s polite; OpenAlex shared-IP polite pool (free key optional via mailto); SE 300/day/IP; Dev.to fair use | none | 429s; OpenAlex shared budget | each other; demo |
+| **Cloudflare Pages/Workers/D1/KV/Cron** | Pages: unlimited static req, 500 builds/mo; Workers: 100k req/day, 10ms CPU, 50 subreq; D1: 5M reads/day, 100k writes/day, 500MB/db; KV: 100k reads/day, 1k writes/day; Cron: 5/day | account + `wrangler` login (token) | Error 1027 past 100k req/day (hard stop till UTC reset); CPU 10ms kills heavy handlers; D1 500MB cap | Vercel Hobby (1M invocations/mo, 100GB) as alternate host; demo mode client-side |
 
-## Non-goals for the stack
+## Explicitly rejected (with reason)
 
-- No paid APIs, no self-hosted servers requiring money, no native Android app in MVP.
+- **HuggingFace Inference API** — free serverless inference was removed in 2026 (credits required, HTTP 402 on free accounts).
+- **Cerebras** — only a time/credit-bounded $5 free trial expiring in 30 days; no permanent free tier.
+- **GitHub Models** — fully retired 2026-07-30.
+- **Together AI / Fireworks** — require minimum credit purchase; no true free tier.
+- **Brave Search API** — free plan removed Oct 2026; now card + $5/1k.
+- **NewsAPI.org / GNews / Mediastack free tiers** — dev-only/non-commercial with 12-24h delays; not usable for a demo product. **Currents API** 250 req/day is evaluation-only. GDELT chosen instead.
+- **Supabase free** — pauses after 7 days inactivity (breaks hackathon demos); 2 active projects. D1 preferred.
+- **Neon free** — 100 CU-hours/mo suspends compute; fine but D1 is simpler (same account as Workers, no driver complexity).
+- **Turso free** — 500M rows read is generous but Supabase acquisition (Oct 2026) adds uncertainty; D1 keeps the whole stack on one vendor (fewer failure domains).
+- **Render free** — 15-min spin-down + 750 h/mo + DB expires in 30 days: bad for demos.
+- **Vercel Hobby as primary** — viable (1M invocations, 100GB, 100 dep/day) but kept as **backup host**; Cloudflare chosen for unlimited static + D1/KV integration. Note: Vercel Hobby function timeout 10s (node) — research jobs can exceed that; Workers allows longer wall-clock with subrequests.
+- **Google Trends official API** — alpha, application-based, no self-serve key. pytrends scraping — 429-prone, excluded.
+- **X / Reddit / YouTube APIs** — excluded by constraints.
+- **Local AI on Android** — excluded by constraints (no local inference requirement).
 
-## Change policy
+## Repo layout (planned for Phase 2)
 
-Any technology change must be explained in DECISIONS.md and approved by the owner before adoption (Rule 6).
+```
+velnix/
+├── web/                  # Vite + React SPA
+│   ├── src/{components,pages,lib,hooks,data/demo-trends.json}
+│   └── vite.config.ts    # build out to ../dist-web (Pages static dir)
+├── functions/            # Pages Functions (api/*)
+│   └── api/{trends,research,score,outline,health,reports}.ts
+├── shared/               # TS types + zod schemas + scoring engine (imported by web & functions)
+├── scripts/              # dev utilities, seed demo data
+├── docs/                 # this documentation set
+└── .github/workflows/    # CI: lint, typecheck, test, build
+```

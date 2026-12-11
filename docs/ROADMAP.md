@@ -1,35 +1,45 @@
 # ROADMAP — Velnix
 
-> Status: DRAFT (Phase Zero). Hackathon deadline: **2026-12-20**. Phases are executed strictly one at a time, each ending with a completion report and owner review.
+> Status: FINALIZED in Phase 1 (2026-12-11). Hackathon deadline: **2026-12-20** (9 days). Phases execute strictly one at a time; each ends with a completion report and an owner stop-point (Rules 3–4).
 
-## Workflow rules (binding)
+## Workflow rules (binding — unchanged from Phase 0)
 
-- **Rule 1** — Public GitHub repo `velnix` with README + docs structure. ✅ Done in Phase Zero.
-- **Rule 2** — Master Architecture Plan (all docs populated), owner approval required before product code.
-- **Rule 3** — Execute ONE phase at a time: implement → test → verify → document → commit → completion report → STOP for review.
-- **Rule 4** — Every phase ends with a completion report (objective, implementation, files, tests, what works, what's incomplete, blockers, deviations, recommendations, commit ref).
-- **Rule 5** — Owner syncs reports with the architecture reviewer (ChatGPT); roadmap revisions are logged, never silently replaced.
-- **Rule 6** — No uncontrolled development: no extra features, no stack changes without explanation, no untested features marked complete, no skipped docs. MVP first.
+- **Rule 1** ✅ Public repo + docs structure (done, Phase 0, commit `166fb9b`).
+- **Rule 2** ✅ Master Architecture Plan finalized and committed (this phase).
+- **Rule 3** — ONE phase at a time: implement → test → verify → document → commit → completion report → STOP.
+- **Rule 4** — Completion report with 10 fixed sections (see PROGRESS.md template).
+- **Rule 5** — Owner syncs with ChatGPT; revisions logged in DECISIONS.md, never silently replaced.
+- **Rule 6** — No uncontrolled development; MVP first; no untested features marked complete.
 
-## Phases
+## Phase plan (remaining time: 2026-12-11 → 2026-12-20)
 
-| Phase | Name | Objective | Status |
-|---|---|---|---|
-| 0 | Repository & Docs Skeleton | Public repo + README + docs/ structure, git verified | ✅ Complete (2026-12-11) |
-| 1 | Master Architecture Plan | Populate all docs; owner approval | ⏳ Next |
-| 2 | Project scaffolding | Vite+React app, backend skeleton, CI, deploy pipeline | Not started |
-| 3 | Data layer | Public trend sources + caching + free DB | Not started |
-| 4 | AI research engine | Provider chain + fallback + structured reports with sources | Not started |
-| 5 | Scoring & opportunities | Transparent scoring model + dashboard views | Not started |
-| 6 | Personalization & profiles | Creator profile influencing scoring/angles | Not started |
-| 7 | Angles & outlines | Angle/outline generation UI | Not started |
-| 8 | Competitor intelligence (secondary) | Competitor content tracking | Not started |
-| 9 | Polish, tests, demo | E2E test, demo video/readme, hackathon submission | Not started |
+| Phase | Name | Objective | Target date | Status |
+|---|---|---|---|---|
+| 0 | Repository & docs skeleton | Public repo, README, docs structure, git verified | 2026-12-11 | ✅ `166fb9b` |
+| 1 | Master Architecture Plan | This document set finalized + committed | 2026-12-11 | ✅ (this commit) |
+| 2 | Project scaffolding + CI + deploy pipeline | Vite SPA skeleton, Pages Functions skeleton, shared schemas, GitHub Actions CI, first deploy to `velnix.pages.dev` (hello-world + `/api/health`), demo-data fallback wired | 2026-12-12 | Not started |
+| 3 | Data layer: trend collectors | Keyless source adapters (HN Algolia+Firebase, GDELT, RSS, CoinGecko, GitHub search, Wikimedia), normalization to `TrendSignal`, D1 snapshot cache, hourly cron, `/api/trends` live, curated demo trends as fallback | 2026-12-13–14 | Not started |
+| 4 | AI research engine | Provider fallback chain (Groq→Gemini→OpenRouter→Workers AI→NIM→demo), structured JSON schema + zod validation, evidence attachment (claims must reference evidence URLs), `/api/research`, report persistence in D1 | 2026-12-15–16 | Not started |
+| 5 | Scoring + opportunities UI | Deterministic scoring engine (unit tests required), `/api/score`, Opportunities view with visible breakdown, profile (localStorage) editor influencing audienceFit | 2026-12-17 | Not started |
+| 6 | Angles, outlines, report view | `/api/outline`, report page with per-claim source links, angles list, dashboard home tying it together | 2026-12-18 | Not started |
+| 7 | Polish, tests, demo package | Vitest suite green, CI green, E2E smoke (script hits deployed API), README quickstart, demo walkthrough (screenshots or short video), BLOCKERS cleared or documented | 2026-12-19–20 | Not started |
 
-> Phase details, milestones, and dates are defined during Phase 1 (Master Architecture Plan) and may be revised only via logged revisions in DECISIONS.md with owner approval.
+Competitor intelligence: folded into Phase 3 as GitHub-trending + HN signals (secondary, no dedicated phase). Dropped entirely if time runs out (Rule 6).
+
+## Day-by-day sketch
+
+- **Dec 11 (today):** Phase 1 plan committed. STOP for owner/ChatGPT review.
+- **Dec 12:** Phase 2 scaffolding + first deploy.
+- **Dec 13–14:** Phase 3 trends (highest risk: GDELT 5s throttle — mitigate with cache + demo data).
+- **Dec 15–16:** Phase 4 AI engine (highest risk: provider 429s — mitigate with chain + demo fallback + caching reports by topic hash).
+- **Dec 17:** Phase 5 scoring + profile.
+- **Dec 18:** Phase 6 report/outline UI.
+- **Dec 19:** Phase 7 tests + polish.
+- **Dec 20:** Buffer + submission.
 
 ## Revision log
 
 | Date | Change | Reason | Approved by |
 |---|---|---|---|
-| 2026-12-11 | Initial roadmap created (Phase Zero) | Project kickoff | owner |
+| 2026-12-11 | Initial roadmap (Phase 0) | Kickoff | owner |
+| 2026-12-11 | Phase 1 revision: detailed phase table with dates, competitor intel folded into Phase 3, constraints from ChatGPT review applied (no X/Reddit/YouTube API, no auth, localStorage profile, curated demo fallback, no local inference) | Phase 1 architecture planning | owner (pending review) |

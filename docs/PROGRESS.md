@@ -2,31 +2,36 @@
 
 Living status document. Updated at the end of every phase (Rule 4).
 
-## Current status (2026-12-11)
+## Current status (2026-12-11, end of Phase 1)
 
-**Phase 0 — Repository & Docs Skeleton: COMPLETE.**
-Next: **Phase 1 — Master Architecture Plan** (awaiting start; no product code written).
+**Phase 1 — Master Architecture Plan: COMPLETE** (commit below). Awaiting owner + ChatGPT review before Phase 2.
+Phase 0 ✅ · Phase 1 ✅ · Phases 2–7 not started. **No product code written yet** (per authorization).
 
 ## Completed
 
 | Date | Phase | What was done | Evidence |
 |---|---|---|---|
-| 2026-12-11 | 0 | Public repo `0xmists/velnix` created via GitHub REST API (HTTP 201, id 1492392864), `auto_init` with README, topics set, issues/projects enabled | `https://github.com/0xmists/velnix` |
-| 2026-12-11 | 0 | Repo cloned to `~/velnix`, `main` branch verified, initial commit present | `git log` → `130ff35 Initial commit` |
-| 2026-12-11 | 0 | Git push auth working on Termux via credential helper (token sourced from `~/.hermes/.env`, never stored in repo) | `git credential fill` test OK |
-| 2026-12-11 | 0 | Documentation structure created: README.md + docs/{PROJECT_VISION,ARCHITECTURE,ROADMAP,TECH_STACK,DECISIONS,PROGRESS,BLOCKERS}.md | files in repo, commit `feat(phase-0)` |
+| 2026-12-11 | 0 | Public repo `0xmists/velnix` created (REST API HTTP 201, id 1492392864), cloned to `~/velnix`, docs skeleton committed | commit `166fb9b`, verified via `git ls-remote` + REST contents API |
+| 2026-12-11 | 1 | Researched free AI providers (Groq, Google AI Studio, OpenRouter, Cloudflare Workers AI, NVIDIA NIM; rejected HF/Cerebras/GitHub Models/Together/Brave with reasons), free hosting/DB (Cloudflare Pages+Workers+D1+KV chosen; Vercel/Supabase/Neon/Turso/Render evaluated), keyless data sources (12 sources **live-verified with curl**: HN Algolia, HN Firebase, HN RSS, GDELT tonechart, CoinGecko ping+trending, Wikimedia pageviews+Action API, DDG, arXiv, OpenAlex, Crossref, StackExchange, Dev.to, GitHub search, crypto/BBC RSS) | test outputs in Phase 1 session; limits in TECH_STACK.md register |
+| 2026-12-11 | 1 | Finalized all 7 docs: PROJECT_VISION, ARCHITECTURE (incl. API spec, data flow, scoring formula, evidence workflow, provider chain), ROADMAP (dated phases 2–7), TECH_STACK (service register w/ limits+backups), DECISIONS (D-001…D-015), BLOCKERS, this file | commit `feat(phase-1)` (see below) |
 
-## In progress
+## Phase completion report template (used from Phase 2 on)
 
-- Nothing. Waiting to push Phase Zero commit, then report and stop (Rule 3).
-
-## Not started
-
-- Phase 1: Master Architecture Plan
-- Phases 2–9: see ROADMAP.md
+1. Original objective
+2. What was actually implemented
+3. Files created/modified
+4. Tests performed + results
+5. What works
+6. What remains incomplete
+7. Problems / technical blockers
+8. Deviations from plan
+9. Recommended changes to upcoming phases
+10. Commit reference + evidence
 
 ## Metrics
 
-- Product code files: 0 (by design — Rule 2 gates coding)
-- Docs files: 8
-- Tests: n/a yet
+- Product code files: 0 (by design — Phase 1 was planning-only)
+- Docs files: 7 (+README, LICENSE, .gitignore)
+- External sources live-verified: 15 endpoints
+- AI providers evaluated: 10 (5 selected into chain, 5 rejected with reasons)
+- Hosting/DB options evaluated: 7 (1 stack chosen)

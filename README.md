@@ -4,51 +4,55 @@
 
 > **"What should I create next, and why?"**
 
-Velnix answers that question for creators with a dashboard that discovers trending topics, runs on-demand research, produces AI-powered research reports with evidence and source links, scores content opportunities, and generates angles and outlines — personalized to the creator's niche and style.
+Velnix answers that for creators with a dashboard that discovers trending topics from keyless public sources, runs on-demand AI research with **evidence and source links on every claim**, scores content opportunities with a **transparent formula**, and generates angles and outlines — personalized to the creator's niche via a browser-local profile (no auth).
 
-## Core features (planned)
+## Run it (once deployed)
 
-- Creator dashboard
-- Trending topic discovery
-- On-demand topic research
-- AI-powered research reports (with evidence + source links)
-- Content opportunity scoring
-- Content angles & outlines
-- Creator personalization
-- Competitor intelligence (secondary)
+```
+open https://velnix.pages.dev   # pick a niche → trends → research a topic → see scored opportunities + sourced report + outline
+```
 
-## Constraints
+Local dev (Termux/Android):
 
-- Development on **Android + Termux** with the Hermes coding agent
-- **$0 budget** — free backend hosting, free AI model providers with fallback, public data sources only
-- **React + Vite** frontend
-- **Public GitHub repository** (this one)
+```
+git clone https://github.com/0xmists/velnix.git && cd velnix
+npm install            # at repo root (workspaces: web + functions tooling)
+npm run dev            # Vite dev server for the SPA
+npm test               # vitest unit tests (scoring, schemas, source adapters)
+```
+
+## Architecture in one picture
+
+```
+React+Vite SPA (Cloudflare Pages, static) ──/api/*──► Pages Functions (Workers)
+                                                        ├─► D1 (reports, trend snapshots) + KV (cache, rate limits)
+                                                        ├─► keyless public sources (HN, GDELT, CoinGecko, RSS, GitHub, Wikimedia…)
+                                                        └─► AI fallback chain: Groq → Gemini → OpenRouter :free → Workers AI → NVIDIA NIM → curated demo
+```
 
 ## Documentation
 
 | Doc | Purpose |
 |---|---|
-| [docs/PROJECT_VISION.md](docs/PROJECT_VISION.md) | Product purpose and scope |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical architecture |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases and milestones |
-| [docs/TECH_STACK.md](docs/TECH_STACK.md) | Technology decisions |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Important technical decisions (append-only log) |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | Completed work and current status |
-| [docs/BLOCKERS.md](docs/BLOCKERS.md) | Known risks and unresolved issues |
+| [docs/PROJECT_VISION.md](docs/PROJECT_VISION.md) | Product purpose, scope, success criteria |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, API spec, data flow, scoring formula, evidence workflow, provider chain |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases 0–7 with dates, workflow rules, revision log |
+| [docs/TECH_STACK.md](docs/TECH_STACK.md) | Locked stack + external-service register (limits, config, failure, backup) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Append-only decision log D-001…D-015 |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Phase-by-phase status + report template |
+| [docs/BLOCKERS.md](docs/BLOCKERS.md) | Risks, mitigations, owner action items |
+
+## Constraints (honored)
+
+$0 budget · React+Vite · free hosting (Cloudflare) · free AI providers with fallback · keyless public data only (no X/Reddit/YouTube APIs) · no auth in MVP (localStorage profile) · curated demo data fallback · Android/Termux development · public repo.
 
 ## Development workflow
 
-Phase-by-phase, owner-approved workflow (see [docs/ROADMAP.md](docs/ROADMAP.md)):
-
-1. **Phase Zero** — repository + documentation structure (this commit)
-2. **Master Architecture Plan** — approved by owner before any product code
-3. **One phase at a time** — implement → test → verify → document → commit → completion report → stop for review
-
-No product features are implemented until the architecture plan is approved.
+Phase-gated with owner approval: architecture approved before coding; each phase ends with a completion report and a stop for review (see [docs/ROADMAP.md](docs/ROADMAP.md)). Branch → preview deploy → explicit approval → merge `main`.
 
 ## Status
 
-Phase Zero in progress. See [docs/PROGRESS.md](docs/PROGRESS.md).
+Phase 1 (Master Architecture Plan) complete — see [docs/PROGRESS.md](docs/PROGRESS.md). Product code starts in Phase 2 after owner review.
 
 ## License
 
