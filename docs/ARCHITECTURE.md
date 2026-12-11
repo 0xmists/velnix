@@ -15,7 +15,7 @@ Velnix MVP is a **static-first SPA with a thin serverless API layer**:
                 │ HTTPS (same-origin /api/*)
 ┌───────────────▼────────────────────────────────────────────────────┐
 │  Backend: Cloudflare Pages Functions (Workers runtime)             │
-│  Free: 100k req/day, 10ms CPU/req, 50 subrequests/req, 5 cron triggers/account │
+│  Free: 100k req/day, 10ms CPU/req, 50 subrequests/req (no cron in MVP) │
 │  Endpoints: /api/trends, /api/research, /api/score, /api/outline   │
 │  Storage: Cloudflare D1 (SQLite, 5M reads/day, 100k writes/day,    │
 │           500MB/db, 10 DBs) for report cache + trend snapshots;   │
@@ -51,7 +51,7 @@ Velnix MVP is a **static-first SPA with a thin serverless API layer**:
 |---|---|---|
 | `web/` SPA | Dashboard UI: Trends, Research, Opportunities, Report view, Profile, Settings | React 18 + Vite + React Router, plain CSS (no UI lib to keep bundle small), fetch wrapper |
 | `api/` Pages Functions | `/api/trends`, `/api/research`, `/api/score`, `/api/outline`, `/api/health` | TypeScript on Workers runtime |
-| Trend collector | Normalizes keyless sources into a unified `TrendSignal` schema; caches snapshots in D1 (hourly cron) | Worker cron (1 hourly trigger of the 5/account free) + on-demand |
+| Trend collector | Normalizes keyless sources into a unified `TrendSignal` schema; snapshots cached in D1/KV with TTL. **On-demand only in MVP** — no cron (see §11) | Triggered by `/api/trends?refresh=1`, else served from cache |
 | Research engine | Given a topic: gathers evidence (source fetches), calls AI with structured-output prompt, validates JSON, attaches source links per claim | Worker + AI fallback chain |
 | Scoring engine | Deterministic formula over trend signals + profile fit; pure function, unit-tested | TS module shared web/api |
 | Evidence store | Every report claim → `{claim, sourceUrl, sourceTitle, fetchedAt, snippet}`; reports cached in D1 | D1 |
@@ -86,7 +86,7 @@ All JSON. Same-origin under the Pages deployment. No auth (MVP); per-IP daily qu
 | Method & path | Body | Response | Notes |
 |---|---|---|---|
 | `GET /api/health` | — | `{ok:true, providers:[...]}` | lists which AI providers have keys configured |
-| `GET /api/trends?niche=tech|crypto|general&refresh=1` | — | `{trends:[Trend], fetchedAt, sourceMix, demo:boolean}` | cached snapshot (D1, 1h TTL) unless refresh |
+| `GET /api/trends?niche=tech|crypto|general&refresh=1` | — | `{trends:[Trend], fetchedAt, expiresAt, sourceMix, demo:boolean}` | serves D1/KV snapshot if fresh (TTL 60 min); `refresh=1` forces controlled collection (per-IP budget 6/day); demo data if all sources down |
 | `POST /api/research` | `{topic, profile, depth}` | `{report, evidence[], score, angles[], outline, provider, cached, demo}` | main workflow; ≤ 60s |
 | `POST /api/score` | `{topic, profile}` | `{score, breakdown:{...weights, raw values}}` | pure scoring, no AI |
 | `POST /api/outline` | `{topic, angle, profile}` | `{outline, provider}` | lightweight |
@@ -135,7 +135,7 @@ Each provider call: 8s timeout, one retry on 5xx, move to next on 429/401/timeou
 Because KV on Workers Free allows only **1,000 writes/day** and **1 write/second to the same key**, and daily limits are enforced *late* (Cloudflare measurements show refusal happening minutes after the cap is crossed), our rate limiting is **best-effort, defense-in-depth — NOT a hard guarantee**:
 
 - **Per-IP daily cap: 30 research requests/day** tracked in KV (`rl:<ip>:<yyyymmdd>`). To respect the 1-write/sec/key limit, counters are **batched**: each request reads the counter, increments in memory, and a single KV write per IP per minute flushes at most one update per key (a small allowlist of recent IPs is kept in Worker memory within the same isolate; cross-isolate drift is accepted — it only makes the limiter *more* permissive by a small margin, never less).
-- **Hard backstop that does not depend on KV:** a Worker-level **token bucket in global memory** (e.g. 2 research calls/min sustained, burst 5, refilled per isolate) plus a **daily ceiling enforced in D1** (a single INSERT per research request into an `api_usage` table; a cron/cheap COUNT query can gate). D1 has 100k writes/day — far above our expected usage, and D1 writes are not subject to the KV 1-writes/sec/key cap.
+- **Hard backstop that does not depend on KV:** a Worker-level **token bucket in global memory** (e.g. 2 research calls/min sustained, burst 5, refilled per isolate) plus a **daily ceiling enforced in D1** (a single INSERT per research request into an `api_usage` table; a cheap COUNT query can gate). D1 has 100k writes/day — far above our expected usage, and D1 writes are not subject to the KV 1-writes/sec/key cap.
 - **Provider spend cap:** before each AI call, the Worker checks a KV/D1 flag `ai_budget_exhausted`; when any provider returns 429 on a *daily* limit (detected via `retry-after`/reset header or repeated 429s), the flag is set and remaining chain calls short-circuit to the **curated demo dataset** for the rest of the UTC day. This prevents one provider's per-minute 429 from cascading into uncontrolled consumption of another provider's daily quota.
 - Because limits are best-effort, the **real control on AI spend is structural**: research is synchronous, user-triggered, capped at 30/IP/day + global token bucket, reports are cached by topic hash in D1 (repeat requests never hit an AI provider), and every report records `providerUsed` so spend per provider is auditable from the `reports` table.
 
@@ -177,10 +177,15 @@ Profile `{niche, interests[], tone, platforms[], avoid[]}` lives in **localStora
 
 **Discover → Research → Evidence → Score → Angles.** This exact loop is the demo spine: trends discovery feeds topic research, research output is evidence-bound, every topic is scored, and angles/outline close the loop. All other features are subordinate to this loop working end-to-end on $0 infrastructure.
 
-## 11. Deployment topology
+## 11. Deployment topology & trend freshness (no cron in MVP)
 
-- **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → `web/dist`), Functions in `api/` (Pages Functions dir `functions/`).
+- **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → `web/dist`), Functions in `functions/`.
 - One **D1** database `velnix-db`; one **KV** namespace `velnix-cache`.
-- **Cron triggers: 5 per account on Workers Free** (a *count of scheduled triggers*, NOT executions/day). We register ONE trigger with an hourly schedule (`0 * * * *`) — that single trigger fires ~24 times/day and stays within the 5-trigger allowance. (Corrected in Phase 1 revision — see DECISIONS.md D-016.)
+- **No Cron Triggers in the MVP.** Cloudflare Pages Functions do not support cron directly, and we do not run a separate scheduled Worker for the hackathon (D-017). Trend freshness is **on-demand**: `GET /api/trends` serves a cached snapshot from D1/KV if fresh (TTL 60 min); `?refresh=1` (or a stale cache) triggers a controlled collection pass, which:
+  1. checks per-source down-flags in KV (10 min cooldown per failed source),
+  2. fans out to ≤ 8 keyless sources with 6s timeouts,
+  3. normalizes into `TrendSignal[]`, writes the snapshot to D1 + KV with `fetchedAt`/`expiresAt`,
+  4. on total source failure serves the **curated demo trends** flagged `demo:true`.
+  A per-IP refresh budget (e.g. 6 forced refreshes/IP/day, KV counter) prevents cache-busting loops from hammering external sources. Scheduled background collection (one hourly cron trigger on a dedicated Worker, within the 5-triggers/account free allowance) is a **post-hackathon** option only.
 - Domain: default `velnix.pages.dev` (custom domain optional).
 - Preview deployments map to our branch → preview → approve → merge workflow.

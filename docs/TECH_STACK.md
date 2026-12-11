@@ -10,8 +10,8 @@
 | Frontend hosting | **Cloudflare Pages** | Static requests unlimited + 500 builds/mo free; integrates with Functions/D1/KV |
 | Backend | **Cloudflare Pages Functions (Workers runtime, TypeScript)** | 100k req/day free, same-origin API, no server to manage |
 | Database | **Cloudflare D1 (SQLite)** | 5M reads/day + 100k writes/day + 500MB free, no inactivity pause (unlike Supabase/Neon free) |
-| Cache/rate-limit | **Cloudflare KV** | 100k reads/day, 1k writes/day free |
-| Cron | **Workers Cron Triggers** | **5 scheduled triggers per account** on Workers Free (NOT 5 executions/day) — we use 1 hourly trigger (`0 * * * *`) for trend refresh |
+| Cache/rate-limit | **Cloudflare KV** | 100k reads/day, 1k writes/day, 1 write/sec/key free |
+| Trend freshness | **On-demand collection via `/api/trends` + D1/KV cache (TTL 60 min) + per-IP refresh budget — NO cron in MVP** | Pages Functions don't support cron; avoids a separate scheduled Worker (D-017) |
 | AI inference | **Fallback chain: Groq → Google AI Studio → OpenRouter :free → Workers AI → NVIDIA NIM → curated demo** | All free; chain absorbs per-provider 429s and model removals |
 | Validation | **Zod** | Shared schemas web↔api; validates AI JSON output |
 | Tests | **Vitest** (unit: scoring, validators, source adapters) + `node --test` for API handlers | Free, runs on Termux/node 26 |
@@ -37,7 +37,7 @@
 | **GitHub Search API** (unauth) | core 60 req/h per IP; search 10 req/min per IP | none (token optional, raises to 5k/h) | rate limit 60/h shared per IP → 403 | cached snapshots; demo data |
 | **Wikimedia** Action API + pageviews REST | High per-IP limits with descriptive UA; new global limits 2026 still generous for low volume | descriptive User-Agent required | 429 without UA; occasional 5xx | DDG instant answers; demo |
 | **arXiv / OpenAlex / Crossref / StackExchange / Dev.to** | keyless; arXiv ~1 req/3s polite; OpenAlex shared-IP polite pool (free key optional via mailto); SE 300/day/IP; Dev.to fair use | none | 429s; OpenAlex shared budget | each other; demo |
-| **Cloudflare Pages/Workers/D1/KV/Cron** | Pages: unlimited static req, 500 builds/mo; Workers: 100k req/day, 10ms CPU, 50 subreq; D1: 5M reads/day, 100k writes/day, 500MB/db; KV: 100k reads/day, 1k writes/day, 1 write/sec/key; Cron: **5 triggers/account** | account + `wrangler` login (token) | Error 1027 past 100k req/day (hard stop till UTC reset); CPU 10ms kills heavy handlers; D1 500MB cap; KV write caps enforced late | Vercel Hobby (1M invocations/mo, 100GB) as alternate host; demo mode client-side |
+| **Cloudflare Pages/Workers/D1/KV** | Pages: unlimited static req, 500 builds/mo; Workers: 100k req/day, 10ms CPU, 50 subreq; D1: 5M reads/day, 100k writes/day, 500MB/db; KV: 100k reads/day, 1k writes/day, 1 write/sec/key. **No cron in MVP** (Pages Functions don't support cron; D-017) | account + `wrangler` login (token) | Error 1027 past 100k req/day (hard stop till UTC reset); CPU 10ms kills heavy handlers; D1 500MB cap; KV write caps enforced late | Vercel Hobby (1M invocations/mo, 100GB) as alternate host; demo mode client-side |
 
 ## Explicitly rejected (with reason)
 
