@@ -2,10 +2,10 @@
 
 Living status document. Updated at the end of every phase (Rule 4).
 
-## Current status (2026-12-11, end of Phase 1)
+## Current status (2026-12-11, Phase 2 corrections applied)
 
-**Phase 1 — Master Architecture Plan: COMPLETE** (commit below). Awaiting owner + ChatGPT review before Phase 2.
-Phase 0 ✅ · Phase 1 ✅ · Phases 2–7 not started. **No product code written yet** (per authorization).
+**Phase 0 ✅ · Phase 1 ✅ (final, `c65845e` on main) · Phase 2 🟡 code complete on branch `phase-2-scaffold`, pending sign-off — NOT merged to main.**
+Deploy to `velnix.pages.dev` and GitHub Actions CI are **NOT done** (owner actions B-009 + CI install from docs/CI.md). Phase 3+ not started.
 
 ## Completed
 
@@ -16,7 +16,8 @@ Phase 0 ✅ · Phase 1 ✅ · Phases 2–7 not started. **No product code writte
 | 2026-12-11 | 1 | Finalized all 7 docs | commit `ce0538f` |
 | 2026-12-11 | 1-rev | ChatGPT review corrections applied to ARCHITECTURE/TECH_STACK/BLOCKERS/DECISIONS/ROADMAP (D-016): Cron trigger count, CoinGecko keyless-primary + optional key, Gemini grounding model+quota+evidence mapping, KV best-effort rate limiting with backstops, scoring reframed as signal-not-prediction with metric definitions, MVP loop pinned (Discover→Research→Evidence→Score→Angles). No product code | commit `5ab33ed` |
 | 2026-12-11 | 1-rev2 | Final Phase 1 correction (D-017): cron removed from MVP — Pages Functions don't support cron, no separate scheduled Worker; on-demand `/api/trends` + D1/KV cache TTL 60 min + per-IP refresh budget + demo fallback. No product code | commit `c65845e` |
-| 2026-12-11 | 2 | **Phase 2 (branch `phase-2-scaffold`)**: Vite+React SPA skeleton (`web/`), Pages Functions skeleton (`functions/api/{health,trends,score}.ts` + `lib/{http,demo}.ts`), shared zod schemas + pure scoring (`shared/`), GitHub Actions CI, curated demo fallback wired server + client side. Local verification: typecheck 3/3 workspaces pass; vitest 18/18 pass (shared 12, functions 6); vite build OK (dist/ 229kB js); functions handlers executed in Node: health 200 (no secret leak), trends 200 demo:true w/ expiresAt, score 200 with disclaimer note, 400s on bad input. Deploy BLOCKED on B-009 (no Cloudflare creds on device) | branch `phase-2-scaffold` (see commit in report) |
+| 2026-12-11 | 2 | **Phase 2 (branch `phase-2-scaffold`)**: Vite+React SPA skeleton (`web/`), Pages Functions skeleton (`functions/api/{health,trends,score}.ts` + `lib/{http,demo}.ts`), shared zod schemas + pure scoring (`shared/`), curated demo fallback wired server + client side. Local verification: typecheck 3/3 workspaces pass; vitest 18/18 pass (shared 12, functions 6); vite build OK (dist/ 229kB js); functions handlers executed in Node: health 200 (no secret leak), trends 200 demo:true w/ expiresAt, score 200 with disclaimer note, 400s on bad input. CI workflow authored but NOT installed (PAT lacks workflow scope) — preserved at `docs/CI.md`. Deploy NOT done — BLOCKED on B-009 (no Cloudflare creds on device) | branch `phase-2-scaffold` HEAD `7026ea8` |
+| 2026-12-11 | 2-fix | **Phase 2 review corrections (ChatGPT review of 7026ea8):** wrangler.toml moved to repo root with `pages_build_output_dir = "dist"` (Pages discovers `functions/` at root; deploy command runs from repo root); `web/public/_routes.json` added → `dist/_routes.json` so Functions fire only for `/api/*` and static assets bypass them; DEPLOY.md rewritten (exact root-level deploy command, local-only credential auth — tokens never pasted into chat); PROGRESS/README status corrected (no deploy, no CI claimed). Re-verified: typecheck 3/3, vitest 18/18, vite build includes dist/_routes.json | this commit (see below) |
 
 ## Phase completion report template (used from Phase 2 on)
 

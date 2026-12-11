@@ -1,9 +1,14 @@
+/**
+ * Vite build: SPA output → repo-root dist/ (this is the Pages build output dir,
+ * see repo-root wrangler.toml `pages_build_output_dir = "dist"`).
+ * `public/` is copied into dist/, so `public/_routes.json` lands at dist/_routes.json
+ * and tells Cloudflare Pages to invoke Functions ONLY for /api/* — all static
+ * assets bypass Functions (unlimited static requests on the free plan).
+ */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
-// Build output goes to repo-root dist/ so Cloudflare Pages (pages_build_output_dir)
-// and local preview both serve web/dist equivalent. See functions/wrangler.toml.
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -18,7 +23,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // local dev: proxy /api/* to wrangler pages dev (Phase 2: optional)
+      // local dev: proxy /api/* to wrangler pages dev (optional in Phase 2)
       "/api": "http://localhost:8788",
     },
   },

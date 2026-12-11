@@ -51,13 +51,12 @@ Velnix MVP is a **static-first SPA with a thin serverless API layer**:
 velnix/
 ├── shared/          # @velnix/shared — zod schemas + pure scoring (used by web AND functions)
 │   └── src/index.ts, scoring.ts (+ vitest tests)
-├── web/             # @velnix/web — React 18 + Vite SPA (build output → repo-root dist/)
-│   └── src/pages|lib|data, vite.config.ts
-├── functions/       # @velnix/functions — Cloudflare Pages Functions (api/*.ts → /api/* routes)
-│   ├── api/health.ts, trends.ts, score.ts …
-│   ├── lib/http.ts, demo.ts
-│   └── wrangler.toml (D1/KV bindings; ids filled at deploy; secrets via `wrangler secret put` only)
-├── .github/workflows/ci.yml   # CI (see docs/CI.md — owner installs; PAT lacks workflow scope)
+├── web/             # @velnix/web — React 18 + Vite SPA; build output → repo-root dist/
+│   └── src/pages|lib|data, vite.config.ts, public/_routes.json → dist/_routes.json
+├── wrangler.toml            # Pages config at REPO ROOT: pages_build_output_dir = "dist"
+├── functions/               # Pages Functions auto-discovered at ./functions (api/*.ts → /api/*)
+│   └── api/, lib/ — D1/KV ids filled at deploy; secrets via `wrangler secret put` only (D-005)
+├── .github/workflows/ci.yml   # CI (owner installs from docs/CI.md — agent PAT lacks workflow scope)
 └── docs/                  # incl. CI.md (workflow yaml) + DEPLOY.md (deploy runbook)
 ```
 
@@ -193,7 +192,7 @@ Profile `{niche, interests[], tone, platforms[], avoid[]}` lives in **localStora
 
 ## 11. Deployment topology & trend freshness (no cron in MVP)
 
-- **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → repo-root `dist/` per `web/vite.config.ts`, Functions in `functions/` with `pages_build_output_dir = "../dist"` in `functions/wrangler.toml`).
+- **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → repo-root `dist/`, incl. `dist/_routes.json` from `web/public/_routes.json`); Pages config at repo-root `wrangler.toml` with `pages_build_output_dir = "dist"`; Functions discovered at repo-root `functions/` (`api/*.ts` → `/api/*`).
 - One **D1** database `velnix-db`; one **KV** namespace `velnix-cache`.
 - **No Cron Triggers in the MVP.** Cloudflare Pages Functions do not support cron directly, and we do not run a separate scheduled Worker for the hackathon (D-017). Trend freshness is **on-demand**: `GET /api/trends` serves a cached snapshot from D1/KV if fresh (TTL 60 min); `?refresh=1` (or a stale cache) triggers a controlled collection pass, which:
   1. checks per-source down-flags in KV (10 min cooldown per failed source),

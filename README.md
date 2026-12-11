@@ -6,19 +6,29 @@
 
 Velnix answers that for creators with a dashboard that discovers trending topics from keyless public sources, runs on-demand AI research with **evidence and source links on every claim**, scores content opportunities with a **transparent formula**, and generates angles and outlines — personalized to the creator's niche via a browser-local profile (no auth).
 
-## Run it (once deployed)
+## Run it
 
-```
-open https://velnix.pages.dev   # pick a niche → trends → research a topic → see scored opportunities + sourced report + outline
-```
+**Deployed (once owner completes B-009):** open https://velnix.pages.dev — pick a niche → trends → research a topic → scored opportunities + sourced report + outline.
 
-Local dev (Termux/Android):
+**Status: Phase 2 code is complete on branch `phase-2-scaffold` (not yet merged to `main`); the live URL above is not deployed yet.**
+
+Local dev (Termux/Android), from the repo root:
 
 ```
 git clone https://github.com/0xmists/velnix.git && cd velnix
-npm install            # at repo root (workspaces: web + functions tooling)
-npm run dev            # Vite dev server for the SPA
-npm test               # vitest unit tests (scoring, schemas, source adapters)
+npm install            # workspaces: shared + web + functions
+npm run typecheck      # tsc across all workspaces
+npm test               # vitest unit tests (scoring, schemas, function handlers)
+npm run build          # shared + web (-> dist/, incl. _routes.json) + functions
+npm run dev            # Vite dev server for the SPA (proxies /api to :8788)
+npx wrangler pages dev dist   # local Pages emulation: dist/ + functions/
+```
+
+Deploy (owner-only, from repo root, after local `wrangler login` — see docs/DEPLOY.md):
+
+```
+npm run build
+npx wrangler pages deploy dist --project-name=velnix --branch=main
 ```
 
 ## Architecture in one picture

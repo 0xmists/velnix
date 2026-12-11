@@ -1,10 +1,14 @@
-name = "velnix-pages"
+name = "velnix"
 compatibility_date = "2026-12-11"
 compatibility_flags = ["nodejs_compat"]
-pages_build_output_dir = "../web/dist"
+
+# Repo-root wrangler config for Cloudflare Pages.
+# - Static assets: repo-root dist/ (produced by `npm run build`, see web/vite.config.ts)
+# - Pages Functions: functions/ directory at repo root (Pages discovers ./functions by default)
+pages_build_output_dir = "dist"
 
 # Real D1/KV ids are filled at deploy time (wrangler d1 create / kv namespace create).
-# No secrets in this file — `wrangler secret put` only (D-005).
+# No secrets in this file — `wrangler secret put` only (D-005). Never paste tokens anywhere.
 
 [[d1_databases]]
 binding = "DB"
