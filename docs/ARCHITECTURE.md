@@ -57,8 +57,8 @@ velnix/
 │   ├── api/health.ts, trends.ts, score.ts …
 │   ├── lib/http.ts, demo.ts
 │   └── wrangler.toml (D1/KV bindings; ids filled at deploy; secrets via `wrangler secret put` only)
-├── .github/workflows/ci.yml   # typecheck + test + build on push/PR
-└── docs/
+├── .github/workflows/ci.yml   # CI (see docs/CI.md — owner installs; PAT lacks workflow scope)
+└── docs/                  # incl. CI.md (workflow yaml) + DEPLOY.md (deploy runbook)
 ```
 
 | Component | Responsibility | Tech |
