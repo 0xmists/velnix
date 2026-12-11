@@ -45,12 +45,26 @@ Velnix MVP is a **static-first SPA with a thin serverless API layer**:
 
 **Why static-first + Pages Functions:** the frontend needs no server (works offline with curated data), the only dynamic work is research generation, and Cloudflare's free tier covers static hosting (unlimited requests) plus 100k API calls/day — far beyond hackathon demo scale. D1 gives persistence without managing a Postgres (Neon/Supabase free tiers pause after inactivity, which would break a demo; D1 has no cold-pause).
 
-## 2. Core components
+## 2. Core components & repo layout
+
+```
+velnix/
+├── shared/          # @velnix/shared — zod schemas + pure scoring (used by web AND functions)
+│   └── src/index.ts, scoring.ts (+ vitest tests)
+├── web/             # @velnix/web — React 18 + Vite SPA (build output → repo-root dist/)
+│   └── src/pages|lib|data, vite.config.ts
+├── functions/       # @velnix/functions — Cloudflare Pages Functions (api/*.ts → /api/* routes)
+│   ├── api/health.ts, trends.ts, score.ts …
+│   ├── lib/http.ts, demo.ts
+│   └── wrangler.toml (D1/KV bindings; ids filled at deploy; secrets via `wrangler secret put` only)
+├── .github/workflows/ci.yml   # typecheck + test + build on push/PR
+└── docs/
+```
 
 | Component | Responsibility | Tech |
 |---|---|---|
 | `web/` SPA | Dashboard UI: Trends, Research, Opportunities, Report view, Profile, Settings | React 18 + Vite + React Router, plain CSS (no UI lib to keep bundle small), fetch wrapper |
-| `api/` Pages Functions | `/api/trends`, `/api/research`, `/api/score`, `/api/outline`, `/api/health` | TypeScript on Workers runtime |
+| `functions/` Pages Functions (`api/*.ts` → routes `/api/*`) | `/api/trends`, `/api/research`, `/api/score`, `/api/outline`, `/api/health` | TypeScript on Workers runtime |
 | Trend collector | Normalizes keyless sources into a unified `TrendSignal` schema; snapshots cached in D1/KV with TTL. **On-demand only in MVP** — no cron (see §11) | Triggered by `/api/trends?refresh=1`, else served from cache |
 | Research engine | Given a topic: gathers evidence (source fetches), calls AI with structured-output prompt, validates JSON, attaches source links per claim | Worker + AI fallback chain |
 | Scoring engine | Deterministic formula over trend signals + profile fit; pure function, unit-tested | TS module shared web/api |
@@ -179,7 +193,7 @@ Profile `{niche, interests[], tone, platforms[], avoid[]}` lives in **localStora
 
 ## 11. Deployment topology & trend freshness (no cron in MVP)
 
-- **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → `web/dist`), Functions in `functions/`.
+- **Cloudflare Pages project** `velnix` ← GitHub repo `0xmists/velnix`, auto-build on push to `main` (and PR previews for review branches). Build command: `npm run build` (Vite → repo-root `dist/` per `web/vite.config.ts`, Functions in `functions/` with `pages_build_output_dir = "../dist"` in `functions/wrangler.toml`).
 - One **D1** database `velnix-db`; one **KV** namespace `velnix-cache`.
 - **No Cron Triggers in the MVP.** Cloudflare Pages Functions do not support cron directly, and we do not run a separate scheduled Worker for the hackathon (D-017). Trend freshness is **on-demand**: `GET /api/trends` serves a cached snapshot from D1/KV if fresh (TTL 60 min); `?refresh=1` (or a stale cache) triggers a controlled collection pass, which:
   1. checks per-source down-flags in KV (10 min cooldown per failed source),

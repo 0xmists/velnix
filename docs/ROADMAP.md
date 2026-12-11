@@ -17,7 +17,7 @@
 |---|---|---|---|---|
 | 0 | Repository & docs skeleton | Public repo, README, docs structure, git verified | 2026-12-11 | ✅ `166fb9b` |
 | 1 | Master Architecture Plan | This document set finalized + committed | 2026-12-11 | ✅ (this commit) |
-| 2 | Project scaffolding + CI + deploy pipeline | Vite SPA skeleton, Pages Functions skeleton, shared schemas, GitHub Actions CI, first deploy to `velnix.pages.dev` (hello-world + `/api/health`), demo-data fallback wired | 2026-12-12 | Not started |
+| 2 | Project scaffolding + CI + deploy pipeline | Vite SPA skeleton, Pages Functions skeleton, shared schemas, GitHub Actions CI, first deploy to `velnix.pages.dev` (hello-world + `/api/health`), demo-data fallback wired | 2026-12-12 | 🟡 Code complete on `phase-2-scaffold`, locally verified; **deploy blocked on B-009** (no Cloudflare creds on this device) |
 | 3 | Data layer: trend collectors | Keyless source adapters (HN Algolia+Firebase, GDELT, RSS, CoinGecko, GitHub search, Wikimedia), normalization to `TrendSignal`, **on-demand `/api/trends` with D1/KV snapshot cache (TTL 60 min) + per-IP refresh budget, no cron (D-017)**, curated demo trends as fallback | 2026-12-13–14 | Not started |
 | 4 | AI research engine | Provider fallback chain (Groq→Gemini→OpenRouter→Workers AI→NIM→demo), structured JSON schema + zod validation, evidence attachment (claims must reference evidence URLs), `/api/research`, report persistence in D1 | 2026-12-15–16 | Not started |
 | 5 | Scoring + opportunities UI | Deterministic scoring engine (unit tests required), `/api/score`, Opportunities view with visible breakdown, profile (localStorage) editor influencing audienceFit | 2026-12-17 | Not started |

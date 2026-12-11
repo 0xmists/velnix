@@ -1,8 +1,12 @@
 node_modules/
 dist/
+functions/dist/
+shared/dist/
+.wrangler/
 .env
 .env.*
 *.log
 .DS_Store
 .idea/
 .vscode/
+coverage/

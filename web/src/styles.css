@@ -1,0 +1,65 @@
+:root {
+  --bg: #0b0e14;
+  --panel: #121722;
+  --panel-2: #171e2e;
+  --text: #e8ecf4;
+  --muted: #8b94a7;
+  --accent: #6ee7ff;
+  --accent-2: #a78bfa;
+  --border: #232c3f;
+  --ok: #34d399;
+  --warn: #fbbf24;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+}
+.brand { font-weight: 700; font-size: 18px; letter-spacing: 0.5px; }
+.logo { color: var(--accent); }
+.topbar nav a {
+  color: var(--muted); text-decoration: none; margin-left: 16px; font-size: 14px;
+}
+.topbar nav a.active { color: var(--accent); }
+main { flex: 1; padding: 20px; max-width: 960px; width: 100%; margin: 0 auto; }
+.footer {
+  padding: 14px 20px; border-top: 1px solid var(--border);
+  color: var(--muted); font-size: 12px; text-align: center;
+}
+.footer a { color: var(--accent); }
+.panel {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; margin-bottom: 16px;
+}
+.panel h2 { margin: 0 0 10px; font-size: 16px; }
+.muted { color: var(--muted); font-size: 13px; }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; border: 1px solid var(--border); color: var(--warn);
+}
+.badge.ok { color: var(--ok); }
+button, .btn {
+  background: var(--accent); color: #06222b; border: none; border-radius: 8px;
+  padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 14px;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+input, select, textarea {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 14px; width: 100%;
+}
+.trend {
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px;
+  background: var(--panel-2);
+}
+.trend h3 { margin: 0 0 6px; font-size: 15px; }
+.trend .meta { font-size: 12px; color: var(--muted); }
+.scorebar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 8px; }
+.scorebar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.error { color: #f87171; font-size: 13px; }

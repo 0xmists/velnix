@@ -1,0 +1,18 @@
+name = "velnix-pages"
+compatibility_date = "2026-12-11"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "../web/dist"
+
+# Real D1/KV ids are filled at deploy time (wrangler d1 create / kv namespace create).
+# No secrets in this file — `wrangler secret put` only (D-005).
+
+[[d1_databases]]
+binding = "DB"
+database_name = "velnix-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+preview_database_id = "00000000-0000-0000-0000-000000000000"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "00000000000000000000000000000000"
+preview_id = "00000000000000000000000000000000"
